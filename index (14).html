@@ -1,0 +1,1946 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="介護タイムメモ" />
+  <title>介護タイムメモ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;600;700&display=swap" rel="stylesheet" />
+  <!-- SheetJS for Excel export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+    html, body { height: 100%; background: #F0EDE8; font-family: 'Noto Sans JP', 'Hiragino Sans', sans-serif; }
+    button { font-family: inherit; cursor: pointer; }
+    button:active { opacity: 0.82; }
+    input { font-family: inherit; }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-thumb { background: #D0CDC8; border-radius: 4px; }
+    #app { max-width: 430px; margin: 0 auto; min-height: 100vh; background: #F0EDE8; padding-bottom: 90px; }
+
+    /* Modal */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 24px; }
+    .modal-box { background: #fff; border-radius: 20px; padding: 28px; width: 100%; max-width: 360px; }
+    .modal-icon { font-size: 22px; text-align: center; margin-bottom: 6px; }
+    .modal-title { font-size: 17px; font-weight: 700; color: #2B3F5C; text-align: center; margin-bottom: 6px; }
+    .modal-sub { font-size: 12px; color: #AAA; text-align: center; margin-bottom: 20px; }
+    .modal-input { width: 100%; padding: 13px 14px; border: 2px solid #D0CCC8; border-radius: 12px; font-size: 16px; outline: none; margin-bottom: 14px; }
+    .modal-input:focus { border-color: #2B3F5C; }
+    .modal-btn { width: 100%; padding: 14px; background: #2B3F5C; border: none; border-radius: 12px; color: #fff; font-size: 15px; font-weight: 700; }
+    .modal-btn:disabled { background: #CCC; cursor: not-allowed; }
+    .modal-cancel { width: 100%; padding: 11px; margin-top: 8px; background: none; border: none; color: #AAA; font-size: 13px; }
+    .staff-list-item { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 2px solid #E4E0DA; background: #F8F7F5; margin-bottom: 7px; cursor: pointer; transition: all 0.15s; }
+    .staff-list-item:active { opacity: 0.75; }
+    .staff-list-item.selected { border-color: #2B3F5C; background: #2B3F5C; }
+    .staff-list-item.selected .staff-list-name { color: #fff; }
+    .staff-list-item.selected .staff-list-check { opacity: 1; }
+    .staff-list-name { flex: 1; font-size: 14px; font-weight: 700; color: #2B3F5C; }
+    .staff-list-check { font-size: 16px; opacity: 0; transition: opacity 0.15s; }
+    .staff-list-del { font-size: 13px; color: #AAA; background: rgba(255,255,255,0.15); border: none; padding: 4px 7px; border-radius: 8px; cursor: pointer; flex-shrink: 0; }
+    .staff-list-del:active { color: #E05555; background: rgba(255,255,255,0.3); }
+    .staff-list-item.selected .staff-list-del { color: rgba(255,255,255,0.8); background: rgba(255,255,255,0.2); }
+    .staff-list-item.selected .staff-list-del:active { color: #FF8080; background: rgba(255,255,255,0.35); }
+
+    /* Header */
+    .header { background: #2B3F5C; padding: 16px 18px 13px; position: sticky; top: 0; z-index: 20; box-shadow: 0 2px 16px rgba(0,0,0,0.22); }
+    .header-row { display: flex; justify-content: space-between; align-items: center; }
+    .header-label { color: #7A9EC8; font-size: 10px; letter-spacing: 3px; margin-bottom: 1px; }
+    .header-title { color: #fff; font-size: 18px; font-weight: 700; }
+    .header-total-label { color: #7A9EC8; font-size: 10px; text-align: right; }
+    .header-total-val { color: #4EDBA8; font-size: 16px; font-weight: 700; text-align: right; }
+    .staff-row { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+    .staff-badge { display: flex; align-items: center; gap: 7px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.18); border-radius: 20px; padding: 5px 12px 5px 8px; }
+    .staff-badge span { color: #fff; font-size: 13px; font-weight: 600; }
+    .staff-badge small { color: #7A9EC8; font-size: 10px; }
+    .saving-label { color: #7A9EC8; font-size: 10px; }
+    .refresh-btn { display: flex; align-items: center; gap: 5px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.18); border-radius: 20px; padding: 5px 12px; color: #7A9EC8; font-size: 12px; }
+    .refresh-btn:active { background: rgba(255,255,255,0.22); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin { animation: spin 0.5s linear; }
+    .active-task-bar { margin-top: 10px; background: rgba(78,219,168,0.12); border: 1.5px solid rgba(78,219,168,0.4); border-radius: 12px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+    .active-task-left { display: flex; align-items: center; gap: 9px; }
+    .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: #4EDBA8; transition: all 0.5s; }
+    .active-task-name { color: #fff; font-size: 13px; font-weight: 600; }
+    .active-task-hint { color: #7A9EC8; font-size: 10px; }
+    .active-task-time { color: #4EDBA8; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    /* Tabs */
+    .tabs { display: flex; background: #fff; border-bottom: 1px solid #E0DDD8; position: sticky; z-index: 15; }
+    .tab-btn { flex: 1; padding: 12px 0; border: none; background: none; font-size: 11px; color: #AAA; border-bottom: 2.5px solid transparent; }
+    .tab-btn.active { font-weight: 700; color: #2B3F5C; border-bottom-color: #2B3F5C; }
+
+    /* Timer view */
+    .timer-view { padding: 14px; }
+    .cat-header { width: 100%; padding: 9px 14px; border: none; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; }
+    .cat-header.open { margin-bottom: 8px; }
+    .cat-header-name { color: #fff; font-size: 13px; font-weight: 700; }
+    .cat-header-count { color: rgba(255,255,255,0.7); font-size: 11px; }
+    .task-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 5px; margin-bottom: 8px; }
+    .task-btn { border-radius: 10px; padding: 8px 4px 7px; text-align: center; border: 1.5px solid #E4E0DA; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.06); transition: all 0.15s; cursor: grab; touch-action: none; }
+    .task-btn.active { transform: scale(0.96); }
+    .task-btn.dragging { opacity: 0.4; cursor: grabbing; transform: scale(0.95); }
+    .task-btn.drag-over { border: 2px dashed #2B3F5C !important; background: #F0EDE8 !important; }
+    .drag-hint { font-size: 10px; color: #CCC; text-align: center; margin-bottom: 4px; letter-spacing: 0.5px; }
+    .task-icon { font-size: 22px; margin-bottom: 4px; }
+    .task-label { font-size: 11px; font-weight: 700; color: #2B3F5C; line-height: 1.3; }
+    .task-label.active { color: #fff; }
+    .task-elapsed { font-size: 12px; color: #fff; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .stop-btn { position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%); width: calc(100% - 28px); max-width: 402px; padding: 15px; background: #E05555; border: none; border-radius: 14px; color: #fff; font-size: 15px; font-weight: 700; box-shadow: 0 4px 18px rgba(224,85,85,0.45); z-index: 50; }
+
+    /* Timeline */
+    .timeline-view { padding: 14px 14px 0; }
+    .timeline-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .timeline-scroll { overflow-y: auto; background: #fff; border-radius: 14px; border: 1px solid #E4E0DA; position: relative; }
+    .timeline-inner { display: flex; }
+    .hour-labels { width: 50px; flex-shrink: 0; position: relative; }
+    .hour-label { position: absolute; left: 0; right: 0; text-align: right; padding-right: 6px; font-size: 10px; color: #BBB; font-variant-numeric: tabular-nums; }
+    .timeline-grid { flex: 1; position: relative; }
+    .grid-line { position: absolute; left: 0; right: 0; }
+    .current-time-line { position: absolute; left: 0; right: 0; border-top: 2px solid #E05555; z-index: 5; }
+    .current-time-dot { position: absolute; left: -2px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: #E05555; }
+    .task-block { position: absolute; border-radius: 6px; padding: 3px 5px; overflow: hidden; box-sizing: border-box; cursor: default; }
+    .task-block-name { font-size: 10px; color: #fff; font-weight: 700; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .task-block-time { font-size: 9px; color: rgba(255,255,255,0.9); margin-top: 1px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; padding-bottom: 10px; }
+    .legend-item { display: flex; align-items: center; gap: 4px; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 3px; }
+    .legend-label { font-size: 10px; color: #888; }
+    .empty-msg { text-align: center; color: #CCC; padding: 60px 0; font-size: 13px; }
+
+    /* History */
+    .history-view { padding: 14px; }
+    .excel-btn { width: 100%; padding: 13px; background: #1D7D47; border: none; border-radius: 12px; color: #fff; font-size: 14px; font-weight: 700; margin-bottom: 14px; box-shadow: 0 3px 12px rgba(29,125,71,0.35); display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .excel-btn:disabled { background: #CCC; box-shadow: none; cursor: not-allowed; }
+    .cat-totals { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 14px; }
+    .cat-total-card { background: #fff; border-radius: 10px; padding: 10px 12px; }
+    .cat-total-name { font-size: 11px; font-weight: 700; }
+    .cat-total-val { font-size: 15px; font-weight: 700; color: #2B3F5C; margin-top: 2px; }
+    .section-label { font-size: 11px; color: #AAA; letter-spacing: 1px; margin-bottom: 8px; }
+    .record-card { background: #fff; border-radius: 12px; padding: 11px 13px; margin-bottom: 7px; border: 1px solid #EAE6E0; display: flex; align-items: center; gap: 11px; }
+    .record-icon-wrap { width: 38px; height: 38px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 19px; flex-shrink: 0; }
+    .record-info { flex: 1; min-width: 0; }
+    .record-name-row { display: flex; align-items: center; gap: 6px; }
+    .record-name { font-size: 13px; font-weight: 700; color: #2B3F5C; }
+    .record-staff-badge { font-size: 10px; background: #F0EDE8; color: #888; border-radius: 10px; padding: 1px 7px; flex-shrink: 0; }
+    .record-time { font-size: 11px; color: #AAA; margin-top: 2px; }
+    .record-dur { font-size: 13px; font-weight: 700; flex-shrink: 0; }
+    .reset-btn { width: 100%; padding: 11px; margin-top: 8px; background: none; border: 1.5px solid #E4E0DA; border-radius: 10px; color: #BBB; font-size: 12px; }
+
+    .hidden { display: none !important; }
+
+    /* Edit panel overlay */
+    .edit-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: flex; align-items: flex-end; justify-content: center; z-index: 200; }
+    .edit-panel { background: #fff; border-radius: 24px 24px 0 0; padding: 24px 20px 36px; width: 100%; max-width: 430px; max-height: 85vh; overflow-y: auto; }
+    .edit-panel-handle { width: 40px; height: 4px; background: #DDD; border-radius: 4px; margin: 0 auto 18px; }
+    .edit-panel-title { font-size: 16px; font-weight: 700; color: #2B3F5C; margin-bottom: 4px; }
+    .edit-panel-sub { font-size: 12px; color: #AAA; margin-bottom: 18px; }
+    .edit-section-label { font-size: 11px; color: #AAA; letter-spacing: 1px; margin: 14px 0 8px; }
+    .edit-row { display: flex; gap: 8px; margin-bottom: 8px; }
+    .edit-input { flex: 1; padding: 11px 13px; border: 2px solid #D0CCC8; border-radius: 10px; font-size: 14px; font-family: inherit; outline: none; }
+    .edit-input:focus { border-color: #2B3F5C; }
+    .edit-input-sm { width: 64px; padding: 11px 8px; border: 2px solid #D0CCC8; border-radius: 10px; font-size: 18px; text-align: center; font-family: inherit; outline: none; flex-shrink: 0; }
+    .edit-input-sm:focus { border-color: #2B3F5C; }
+    .edit-add-btn { padding: 11px 16px; background: #2B3F5C; border: none; border-radius: 10px; color: #fff; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+    .edit-cat-item { display: flex; align-items: center; gap: 8px; padding: 9px 10px; background: #F8F7F5; border-radius: 10px; margin-bottom: 6px; border: 1.5px solid #EAE6E0; }
+    .edit-cat-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+    .edit-cat-name { flex: 1; font-size: 13px; font-weight: 600; color: #2B3F5C; }
+    .edit-icon-btn { width: 32px; height: 32px; border: none; border-radius: 8px; font-size: 15px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+    .edit-task-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #F8F7F5; border-radius: 10px; margin-bottom: 5px; border: 1.5px solid #EAE6E0; }
+    .edit-task-icon { font-size: 18px; flex-shrink: 0; width: 28px; text-align: center; }
+    .edit-task-name { flex: 1; font-size: 12px; font-weight: 600; color: #2B3F5C; }
+    .edit-task-cat { font-size: 10px; color: #AAA; flex-shrink: 0; }
+    .edit-cat-selector { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .edit-cat-pill { padding: 5px 12px; border-radius: 20px; border: 2px solid transparent; font-size: 11px; font-weight: 700; background: #F0EDE8; color: #888; cursor: pointer; }
+    .edit-cat-pill.selected { color: #fff; }
+    .edit-btn-row { display: flex; gap: 8px; margin-top: 14px; }
+    .edit-close-btn { flex: 1; padding: 13px; background: #F0EDE8; border: none; border-radius: 12px; color: #888; font-size: 14px; font-weight: 700; }
+    .edit-manage-btn { display: flex; align-items: center; gap: 5px; padding: 5px 12px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); border-radius: 20px; color: #7A9EC8; font-size: 11px; font-weight: 600; cursor: pointer; }
+    .cat-header-right { display: flex; align-items: center; gap: 8px; }
+
+
+    /* 中項目 */
+    .subcat-header { width:100%; padding:7px 12px; border:none; border-radius:8px; display:flex; justify-content:space-between; align-items:center; margin-bottom:5px; cursor:pointer; }
+    .subcat-header-name { font-size:12px; font-weight:700; color:#fff; }
+    .subcat-header-count { font-size:10px; color:rgba(255,255,255,0.75); }
+    .subcat-ungrouped-label { font-size:10px; color:#AAA; letter-spacing:1px; margin:6px 0 4px 2px; }
+    .subcat-drop-hint { transition: background 0.15s; border-radius: 8px; }
+    .task-grid.drag-target-over .subcat-drop-hint { background: rgba(43,63,92,0.08); color: #2B3F5C !important; }
+    /* Cross-category drag highlight */
+    .task-grid.drag-target { background: rgba(43,63,92,0.06); border-radius: 10px; min-height: 60px; }
+    .task-grid.drag-target-over { background: rgba(43,63,92,0.1); outline: 2px dashed #2B3F5C; outline-offset: 2px; }
+    .cat-section.drop-zone-open { outline: 2px dashed #4EDBA8; outline-offset: 4px; border-radius: 14px; }
+    .color-picker-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .color-swatch { width: 28px; height: 28px; border-radius: 50%; cursor: pointer; border: 3px solid transparent; transition: transform 0.1s; }
+    .color-swatch.selected { border-color: #2B3F5C; transform: scale(1.15); }
+
+    /* Rename staff modal */
+    .rename-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; z-index: 300; padding: 24px; }
+    .rename-modal-box { background: #fff; border-radius: 20px; padding: 28px; width: 100%; max-width: 360px; }
+    .rename-modal-title { font-size: 17px; font-weight: 700; color: #2B3F5C; text-align: center; margin-bottom: 4px; }
+    .rename-modal-sub { font-size: 12px; color: #AAA; text-align: center; margin-bottom: 18px; }
+    .rename-modal-label { font-size: 11px; color: #888; margin-bottom: 5px; }
+    .rename-modal-old { font-size: 14px; font-weight: 700; color: #AAA; background: #F8F7F5; border-radius: 10px; padding: 11px 13px; margin-bottom: 12px; }
+    .rename-modal-arrow { text-align: center; font-size: 16px; color: #CCC; margin-bottom: 10px; }
+    .rename-modal-input { width: 100%; padding: 13px 14px; border: 2px solid #D0CCC8; border-radius: 12px; font-size: 16px; outline: none; margin-bottom: 6px; font-family: inherit; }
+    .rename-modal-input:focus { border-color: #2B3F5C; }
+    .rename-modal-error { font-size: 11px; color: #E05555; min-height: 16px; margin-bottom: 10px; }
+    .rename-modal-info { font-size: 11px; color: #7A9EC8; background: #F0F4FA; border-radius: 8px; padding: 8px 12px; margin-bottom: 14px; }
+    .rename-modal-btn { width: 100%; padding: 14px; background: #2B3F5C; border: none; border-radius: 12px; color: #fff; font-size: 15px; font-weight: 700; }
+    .rename-modal-btn:disabled { background: #CCC; cursor: not-allowed; }
+    .rename-modal-cancel { width: 100%; padding: 11px; margin-top: 8px; background: none; border: none; color: #AAA; font-size: 13px; cursor: pointer; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div class="modal-overlay hidden" id="modal">
+    <div class="modal-box">
+      <div class="modal-icon">👥</div>
+      <div class="modal-title" id="modal-title">スタッフを選択</div>
+      <div class="modal-sub" id="modal-sub">記録に氏名が自動で付与されます</div>
+
+      <!-- Staff list -->
+      <div id="staff-list" style="margin-bottom:12px;max-height:200px;overflow-y:auto"></div>
+
+      <!-- New staff input -->
+      <div style="display:flex;gap:8px;margin-bottom:4px">
+        <input class="modal-input" id="staff-input" type="text" placeholder="新しいスタッフ名を追加" style="margin-bottom:0;flex:1" />
+        <button class="modal-btn" id="staff-add-btn" style="width:auto;padding:0 16px;flex-shrink:0">追加</button>
+      </div>
+      <div id="modal-error" style="font-size:11px;color:#E05555;margin-bottom:10px;min-height:16px"></div>
+
+      <button class="modal-btn hidden" id="modal-confirm-btn">選択して開始</button>
+      <button class="modal-cancel hidden" id="modal-cancel-btn">キャンセル</button>
+    </div>
+  </div>
+
+  <div class="header">
+    <div class="header-row">
+      <div>
+        <div class="header-label">CARE TIME LOGGER</div>
+        <div class="header-title">介護タイムメモ</div>
+      </div>
+      <div>
+        <div class="header-total-label">本日合計</div>
+        <div class="header-total-val" id="total-display">—</div>
+      </div>
+    </div>
+    <div class="staff-row">
+      <button class="staff-badge" id="staff-badge-btn">
+        <span>👤</span>
+        <span id="staff-name-display">—</span>
+        <small>▼</small>
+      </button>
+      <span class="saving-label hidden" id="saving-label">保存中...</span>
+      <button class="edit-manage-btn" onclick="openEditPanel()">⚙️ 項目管理</button>
+      <button class="refresh-btn" id="undo-btn" onclick="undo()" style="display:none">↩ 戻す</button>
+      <button class="refresh-btn" id="refresh-btn"><span id="refresh-icon">🔄</span> 更新</button>
+    </div>
+    <div class="active-task-bar hidden" id="active-task-bar">
+      <div class="active-task-left">
+        <div class="pulse-dot" id="pulse-dot"></div>
+        <span id="active-icon" style="font-size:15px"></span>
+        <span class="active-task-name" id="active-name"></span>
+        <span class="active-task-hint">タップで停止</span>
+      </div>
+      <div class="active-task-time" id="active-time">00:00</div>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button class="tab-btn active" data-view="timer">⏱ タイマー</button>
+    <button class="tab-btn" data-view="timeline">📊 タイムライン</button>
+    <button class="tab-btn" data-view="history">📁 履歴</button>
+  </div>
+
+  <div id="view-timer" class="timer-view"></div>
+  <div id="view-timeline" class="timeline-view hidden"></div>
+  <div id="view-history" class="history-view hidden"></div>
+
+  <!-- Edit Panel -->
+  <div class="edit-overlay hidden" id="edit-panel-overlay">
+    <div class="edit-panel" id="edit-panel">
+      <div class="edit-panel-handle"></div>
+      <div class="edit-panel-title" id="ep-title">カテゴリ・項目の管理</div>
+      <div class="edit-panel-sub" id="ep-sub">大項目・小項目の追加・編集・削除</div>
+
+      <!-- Tab inside panel -->
+      <div style="display:flex;gap:6px;margin-bottom:14px">
+        <button class="edit-cat-pill selected" id="ep-tab-cat" style="background:#2B3F5C;color:#fff;flex:1;text-align:center" onclick="switchEpTab('cat')">📁 大項目</button>
+        <button class="edit-cat-pill" id="ep-tab-sub" style="flex:1;text-align:center" onclick="switchEpTab('sub')">📂 中項目</button>
+        <button class="edit-cat-pill" id="ep-tab-task" style="flex:1;text-align:center" onclick="switchEpTab('task')">📌 小項目</button>
+      </div>
+
+      <!-- Category management -->
+      <div id="ep-cat-section">
+        <div class="edit-section-label">大項目を追加</div>
+        <div class="edit-row">
+          <input class="edit-input" id="ep-new-cat-name" placeholder="大項目名" />
+          <button class="edit-add-btn" onclick="addCategory()">追加</button>
+        </div>
+        <div class="color-picker-row" id="ep-color-picker"></div>
+        <div class="edit-section-label">大項目一覧</div>
+        <div id="ep-cat-list"></div>
+      </div>
+
+      <!-- Subcategory management -->
+      <div id="ep-sub-section" class="hidden">
+        <div class="edit-section-label">追加先の大項目</div>
+        <div class="edit-cat-selector" id="ep-sub-cat-pills"></div>
+        <div class="edit-section-label">中項目を追加</div>
+        <div class="edit-row">
+          <input class="edit-input" id="ep-new-sub-name" placeholder="中項目名（例：食事・入浴）" />
+          <button class="edit-add-btn" onclick="addSubcategory()">追加</button>
+        </div>
+        <div class="edit-section-label">中項目一覧</div>
+        <div id="ep-sub-list"></div>
+      </div>
+
+      <!-- Task management -->
+      <div id="ep-task-section" class="hidden">
+        <div class="edit-section-label">小項目を追加</div>
+        <div class="edit-row">
+          <input class="edit-input-sm" id="ep-new-task-icon" placeholder="🔧" maxlength="2" />
+          <input class="edit-input" id="ep-new-task-name" placeholder="業務名" />
+          <button class="edit-add-btn" onclick="addTask()">追加</button>
+        </div>
+        <div class="edit-section-label">追加先カテゴリ</div>
+        <div class="edit-cat-selector" id="ep-cat-pills"></div>
+        <div class="edit-section-label">追加先の中項目（任意）</div>
+        <div class="edit-cat-selector" id="ep-group-pills"></div>
+        <div class="edit-section-label">小項目一覧</div>
+        <div id="ep-task-list"></div>
+      </div>
+
+      <button class="edit-close-btn" style="width:100%;margin-top:16px" onclick="closeEditPanel()">閉じる</button>
+      <button onclick="exportHTML()" style="width:100%;margin-top:10px;padding:13px;background:#1D7D47;border:none;border-radius:12px;color:#fff;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer"><span style="font-size:16px">💾</span> 項目設定をHTMLファイルで保存</button>
+    </div>
+  </div>
+  <!-- Rename Staff Modal -->
+  <div class="rename-modal-overlay hidden" id="rename-modal">
+    <div class="rename-modal-box">
+      <div class="rename-modal-title">✏️ スタッフ名を変更</div>
+      <div class="rename-modal-sub">変更すると記録・タイムライン・履歴もすべて更新されます</div>
+      <div class="rename-modal-label">現在の名前</div>
+      <div class="rename-modal-old" id="rename-old-name"></div>
+      <div class="rename-modal-arrow">↓</div>
+      <div class="rename-modal-label">新しい名前</div>
+      <input class="rename-modal-input" id="rename-input" type="text" placeholder="新しいスタッフ名" />
+      <div class="rename-modal-error" id="rename-error"></div>
+      <div class="rename-modal-info" id="rename-info"></div>
+      <button class="rename-modal-btn" id="rename-confirm-btn">変更して保存</button>
+      <button class="rename-modal-cancel" id="rename-cancel-btn">キャンセル</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== DATA =====
+const DEFAULT_CATEGORIES = [
+  { name:"身体介護", color:"#4A7FB5", groups:[], tasks:[
+    {id:"排泄",label:"排泄介助",icon:"🚽"},{id:"移乗",label:"移乗介助",icon:"🔄"},
+    {id:"体位変換",label:"体位変換",icon:"↔️"},{id:"移動",label:"移動介助",icon:"🚶"},
+    {id:"一部排泄",label:"排泄介助",icon:"🚻"},{id:"入浴",label:"入浴介助",icon:"🛁"},
+    {id:"清拭",label:"清拭介助",icon:"🧼"},{id:"洗面",label:"整容介助",icon:"🪥"},
+    {id:"着替え",label:"更衣介助",icon:"👕"},{id:"口腔ケア",label:"環境整備",icon:"🏠"},
+    {id:"問題対応",label:"問題対応",icon:"🆘"},{id:"食事",label:"食事介助",icon:"🍱"},
+    {id:"水分",label:"コール対応",icon:"🔔"},{id:"機能訓練",label:"機能訓練",icon:"💪"},
+    {id:"医療処置",label:"バイタル測定",icon:"🩺"},
+  ]},
+  { name:"看護師", color:"#7EB87A", groups:[], tasks:[
+    {id:"診察対応",label:"診察対応",icon:"🩺"},{id:"与薬対応",label:"与薬対応",icon:"💊"},
+    {id:"他直接",label:"他直接",icon:"🤝"},{id:"巡回移動",label:"巡回移動",icon:"🔁"},
+    {id:"記録",label:"記録",icon:"📋"},
+  ]},
+  { name:"間接業務", color:"#B8A87A", groups:[], tasks:[
+    {id:"連絡調整",label:"連絡調整",icon:"📞"},{id:"アセス",label:"アセスメント",icon:"📝"},
+    {id:"計画",label:"計画",icon:"📅"},{id:"見守準備",label:"見守り",icon:"👁"},
+    {id:"準備充電",label:"会議準備",icon:"📋"},{id:"教育指導",label:"教育指導",icon:"📚"},
+    {id:"配薬下膳",label:"調理配膳下膳",icon:"🍽"},{id:"入浴準備",label:"入浴準備",icon:"🪣"},
+    {id:"リネン",label:"リネン",icon:"🛏"},{id:"居室清掃",label:"居室清掃",icon:"🧹"},
+  ]},
+  { name:"機能訓練指導員", color:"#5ABAA8", groups:[], tasks:[]},
+  { name:"その他", color:"#C87A9B", groups:[], tasks:[
+    {id:"感染対策",label:"感染対策",icon:"😷"},{id:"他間接",label:"他間接",icon:"📌"},
+    {id:"見守り",label:"見守り",icon:"👀"},{id:"休憩待機",label:"休憩待機",icon:"☕"},
+    {id:"その他",label:"その他",icon:"⚙️"},{id:"生活支援",label:"生活支援",icon:"🏠"},
+    {id:"余暇時間",label:"余暇時間(FREE)",icon:"🕐"},
+  ]},
+];
+let CATEGORIES = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+let CATEGORY_COLORS = {};
+function rebuildCategoryColors() {
+  CATEGORY_COLORS = {};
+  CATEGORIES.forEach(c => { CATEGORY_COLORS[c.name] = c.color; });
+}
+rebuildCategoryColors();
+const PX_PER_MIN = 5;
+const KEY_STAFF = "careapp:staffName";
+const KEY_RECORDS = "careapp:records";
+const KEY_TASK_ORDER = "careapp:taskOrder";
+const KEY_CATEGORIES = "careapp:categories";
+const KEY_STAFF_LIST = "careapp:staffList";
+
+// ===== STATE =====
+let staffName = "";
+let staffList = []; // all saved staff names
+let records = [];
+let activeTask = null;
+let startTime = null;
+let elapsed = 0;
+let timerInterval = null;
+let pulseState = false;
+let openCats = new Set(["身体介護"]); // Set of open category names
+let currentView = "timer";
+let setupMode = "init";
+// taskOrder: { [catName]: [taskId, ...] }
+let taskOrder = {};
+
+// ===== UTILS =====
+function formatTime(ms) {
+  const s = Math.floor(ms/1000), h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = s%60;
+  if (h>0) return `${h}:${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}`;
+  return `${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}`;
+}
+function formatDuration(ms) {
+  const s = Math.floor(ms/1000), h = Math.floor(s/3600), m = Math.floor((s%3600)/60);
+  if (h>0) return `${h}時間${m}分`;
+  if (m>0) return `${m}分${s%60}秒`;
+  return `${s%60}秒`;
+}
+function toHHMM(date) {
+  return date.toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit",hour12:false});
+}
+function todayStr() {
+  return new Date().toLocaleDateString("ja-JP",{year:"numeric",month:"2-digit",day:"2-digit"});
+}
+function keyForStaff(name) { return KEY_RECORDS + ":" + name; }
+function saveToStorage() {
+  try { localStorage.setItem(KEY_STAFF, staffName); } catch(e){}
+  if (staffName) { try { localStorage.setItem(keyForStaff(staffName), JSON.stringify(records)); } catch(e){} }
+  try { localStorage.setItem(KEY_TASK_ORDER, JSON.stringify(taskOrder)); } catch(e){}
+  try { localStorage.setItem(KEY_CATEGORIES, JSON.stringify(CATEGORIES)); } catch(e){}
+  try { localStorage.setItem(KEY_STAFF_LIST, JSON.stringify(staffList)); } catch(e){}
+}
+function loadRecordsForStaff(name) {
+  try { const r = localStorage.getItem(keyForStaff(name)); return r ? JSON.parse(r) : []; } catch(e){ return []; }
+}
+function loadFromStorage() {
+  try { staffName = localStorage.getItem(KEY_STAFF) || ""; } catch(e){}
+  try { const o = localStorage.getItem(KEY_TASK_ORDER); if(o) taskOrder = JSON.parse(o); } catch(e){}
+  try { const c = localStorage.getItem(KEY_CATEGORIES); if(c) CATEGORIES = JSON.parse(c); } catch(e){}
+  try { const s = localStorage.getItem(KEY_STAFF_LIST); if(s) staffList = JSON.parse(s); } catch(e){}
+  if (staffName && !staffList.includes(staffName)) staffList.push(staffName);
+  records = staffName ? loadRecordsForStaff(staffName) : [];
+  // 後方互換: groupsが無いカテゴリにはempty配列を付与
+  CATEGORIES.forEach(c => { if (!c.groups) c.groups = []; });
+  rebuildCategoryColors();
+}
+function getOrderedTasks(cat) {
+  const order = taskOrder[cat.name];
+  // Only use tasks that actually belong to this cat
+  const taskMap = Object.fromEntries(cat.tasks.map(t => [t.id, t]));
+  if (!order) return cat.tasks;
+  const seen = new Set();
+  const ordered = [];
+  order.forEach(id => {
+    if (taskMap[id] && !seen.has(id)) { ordered.push(taskMap[id]); seen.add(id); }
+  });
+  // append tasks in cat not in order
+  cat.tasks.forEach(t => { if (!seen.has(t.id)) { ordered.push(t); seen.add(t.id); } });
+  return ordered;
+}
+
+// ===== MODAL (Staff Selector) =====
+let modalSelectedStaff = null; // name selected in modal
+
+function renderStaffList() {
+  const el = document.getElementById("staff-list");
+  const confirmBtn = document.getElementById("modal-confirm-btn");
+  if (staffList.length === 0) {
+    el.innerHTML = `<div style="text-align:center;color:#CCC;font-size:12px;padding:10px 0">まだスタッフが登録されていません</div>`;
+    confirmBtn.classList.add("hidden");
+    return;
+  }
+  el.innerHTML = staffList.map((name, i) => `
+    <div class="staff-list-item${modalSelectedStaff === name ? " selected" : ""}" data-idx="${i}" data-action="select">
+      <span class="staff-list-name">👤 ${name}</span>
+      <span class="staff-list-check">✓</span>
+      <button class="staff-list-del" data-idx="${i}" data-action="edit" title="名前を変更">✏️</button>
+      <button class="staff-list-del" data-idx="${i}" data-action="delete" title="削除">✕</button>
+    </div>`).join("");
+  // イベント登録 (data属性経由で名前を安全に取得)
+  el.querySelectorAll("[data-action]").forEach(el2 => {
+    el2.addEventListener("click", e => {
+      e.stopPropagation();
+      const idx = parseInt(el2.dataset.idx);
+      const name = staffList[idx];
+      if (!name) return;
+      const action = el2.dataset.action;
+      if (action === "select") selectStaff(name);
+      else if (action === "edit") editStaff(name);
+      else if (action === "delete") deleteStaff(name);
+    });
+  });
+  confirmBtn.classList.toggle("hidden", !modalSelectedStaff);
+}
+
+let renameTargetName = null;
+
+function editStaff(oldName) {
+  renameTargetName = oldName;
+  const count = records.filter(r => r.staffName === oldName).length;
+  document.getElementById("rename-old-name").textContent = oldName;
+  document.getElementById("rename-input").value = oldName;
+  document.getElementById("rename-error").textContent = "";
+  document.getElementById("rename-info").textContent =
+    count > 0
+      ? `📋 過去の記録 ${count} 件・タイムライン・履歴もすべて「新しい名前」に更新されます`
+      : "まだ記録はありません。スタッフ名のみ変更されます。";
+  document.getElementById("rename-modal").classList.remove("hidden");
+  setTimeout(() => {
+    const inp = document.getElementById("rename-input");
+    inp.focus();
+    inp.select();
+  }, 80);
+}
+
+function applyRenameStaff() {
+  const oldName = renameTargetName;
+  const newName = document.getElementById("rename-input").value.trim();
+  const errEl = document.getElementById("rename-error");
+  if (!newName) { errEl.textContent = "新しい名前を入力してください"; return; }
+  if (newName === oldName) { closeRenameModal(); return; }
+  if (staffList.includes(newName)) { errEl.textContent = "同じ名前が既に登録されています"; return; }
+  errEl.textContent = "";
+  // Update staffList
+  const idx = staffList.indexOf(oldName);
+  if (idx !== -1) staffList[idx] = newName;
+  // Migrate records stored under old key to new key
+  const oldRecords = loadRecordsForStaff(oldName);
+  oldRecords.forEach(r => { r.staffName = newName; });
+  try { localStorage.setItem(keyForStaff(newName), JSON.stringify(oldRecords)); } catch(e){}
+  try { localStorage.removeItem(keyForStaff(oldName)); } catch(e){}
+  // Update in-memory records if this is the current staff
+  if (staffName === oldName) { records = oldRecords; }
+  // Update current staffName if it matches
+  if (staffName === oldName) staffName = newName;
+  if (modalSelectedStaff === oldName) modalSelectedStaff = newName;
+  saveToStorage();
+  updateHeader();
+  renderStaffList();
+  closeRenameModal();
+  // Refresh current view so timeline/history reflect the change immediately
+  renderCurrentView();
+}
+
+function closeRenameModal() {
+  document.getElementById("rename-modal").classList.add("hidden");
+  renameTargetName = null;
+}
+
+document.getElementById("rename-confirm-btn").addEventListener("click", applyRenameStaff);
+document.getElementById("rename-cancel-btn").addEventListener("click", closeRenameModal);
+document.getElementById("rename-input").addEventListener("keydown", e => {
+  if (e.key === "Enter") applyRenameStaff();
+  if (e.key === "Escape") closeRenameModal();
+});
+document.getElementById("rename-modal").addEventListener("click", function(e) {
+  if (e.target === this) closeRenameModal();
+});
+
+function selectStaff(name) {
+  modalSelectedStaff = name;
+  const confirmBtn = document.getElementById("modal-confirm-btn");
+  confirmBtn.classList.remove("hidden");
+  confirmBtn.textContent = setupMode === "init" ? `${name} で開始` : `${name} に切替`;
+  renderStaffList();
+}
+
+function deleteStaff(name) {
+  const recCount = loadRecordsForStaff(name).length;
+  const msg = recCount > 0
+    ? `「${name}」を削除しますか？\n（記録 ${recCount} 件もすべて削除されます）`
+    : `「${name}」を削除しますか？`;
+  showDeleteConfirm(msg, () => {
+    try { localStorage.removeItem(keyForStaff(name)); } catch(e){}
+    staffList = staffList.filter(n => n !== name);
+    if (modalSelectedStaff === name) modalSelectedStaff = null;
+    if (staffName === name) { staffName = ""; records = []; updateHeader(); }
+    saveToStorage();
+    renderStaffList();
+  });
+}
+
+function showDeleteConfirm(msg, onConfirm) {
+  const overlay = document.createElement("div");
+  overlay.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:500;padding:24px";
+  const lines = msg.split("\n").map(l => `<div>${l}</div>`).join("");
+  overlay.innerHTML = `
+    <div style="background:#fff;border-radius:18px;padding:26px 22px;width:100%;max-width:320px;text-align:center">
+      <div style="font-size:22px;margin-bottom:10px">🗑</div>
+      <div style="font-size:14px;font-weight:700;color:#2B3F5C;margin-bottom:6px;line-height:1.6">${lines}</div>
+      <div style="display:flex;gap:8px;margin-top:18px">
+        <button id="del-cancel" style="flex:1;padding:12px;border:1.5px solid #E4E0DA;border-radius:12px;background:#F8F7F5;font-size:14px;font-weight:700;color:#888;cursor:pointer">キャンセル</button>
+        <button id="del-ok" style="flex:1;padding:12px;border:none;border-radius:12px;background:#E05555;font-size:14px;font-weight:700;color:#fff;cursor:pointer">削除する</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.querySelector("#del-cancel").addEventListener("click", () => document.body.removeChild(overlay));
+  overlay.querySelector("#del-ok").addEventListener("click", () => { document.body.removeChild(overlay); onConfirm(); });
+}
+
+function showModal(mode) {
+  setupMode = mode;
+  modalSelectedStaff = staffName || null;
+  const title = document.getElementById("modal-title");
+  const sub = document.getElementById("modal-sub");
+  const cancelBtn = document.getElementById("modal-cancel-btn");
+  const confirmBtn = document.getElementById("modal-confirm-btn");
+  if (mode === "init") {
+    title.textContent = "スタッフを選択";
+    sub.textContent = "記録に氏名が自動で付与されます";
+    cancelBtn.classList.add("hidden");
+  } else {
+    title.textContent = "スタッフを切替";
+    sub.textContent = "選択したスタッフで記録を続けます";
+    cancelBtn.classList.remove("hidden");
+  }
+  confirmBtn.textContent = modalSelectedStaff
+    ? (mode === "init" ? `${modalSelectedStaff} で開始` : `${modalSelectedStaff} に切替`)
+    : "選択して開始";
+  document.getElementById("staff-input").value = "";
+  document.getElementById("modal-error").textContent = "";
+  document.getElementById("modal").classList.remove("hidden");
+  renderStaffList();
+}
+
+function hideModal() {
+  document.getElementById("modal").classList.add("hidden");
+}
+
+// Add new staff
+document.getElementById("staff-add-btn").addEventListener("click", () => {
+  const input = document.getElementById("staff-input");
+  const name = input.value.trim();
+  const errEl = document.getElementById("modal-error");
+  if (!name) { errEl.textContent = "名前を入力してください"; input.focus(); return; }
+  if (staffList.includes(name)) { errEl.textContent = "同じ名前が既に登録されています"; return; }
+  errEl.textContent = "";
+  staffList.push(name);
+  saveToStorage();
+  input.value = "";
+  selectStaff(name);
+});
+document.getElementById("staff-input").addEventListener("keydown", e => {
+  if (e.key === "Enter") document.getElementById("staff-add-btn").click();
+});
+
+// Confirm selection
+document.getElementById("modal-confirm-btn").addEventListener("click", () => {
+  if (!modalSelectedStaff) return;
+  staffName = modalSelectedStaff;
+  if (!staffList.includes(staffName)) staffList.push(staffName);
+  // Load this staff's own records
+  records = loadRecordsForStaff(staffName);
+  activeTask = null; startTime = null; elapsed = 0;
+  clearInterval(timerInterval); timerInterval = null;
+  saveToStorage();
+  hideModal();
+  updateHeader();
+  updateActiveBar();
+  renderCurrentView();
+});
+
+document.getElementById("modal-cancel-btn").addEventListener("click", hideModal);
+document.getElementById("staff-badge-btn").addEventListener("click", () => showModal("edit"));
+
+// ===== HEADER =====
+function updateHeader() {
+  document.getElementById("staff-name-display").textContent = staffName || "未設定";
+  const totalMs = records.reduce((s,r)=>s+r.duration,0);
+  document.getElementById("total-display").textContent = totalMs > 0 ? formatDuration(totalMs) : "—";
+}
+
+document.getElementById("refresh-btn").addEventListener("click", () => {
+  if (!confirm("更新すると、カテゴリ・小項目の並び順と構成が最新バージョンにリセットされます。\n記録とスタッフ名は保持されます。よろしいですか？")) return;
+  const icon = document.getElementById("refresh-icon");
+  icon.classList.add("spin");
+  setTimeout(() => icon.classList.remove("spin"), 500);
+  // Reset categories and task order to default (latest code), keep records & staff
+  CATEGORIES = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+  taskOrder = {};
+  undoStack = [];
+  syncUndoBtn();
+  rebuildCategoryColors();
+  saveToStorage();
+  updateHeader();
+  renderCurrentView();
+});
+
+// ===== TIMER =====
+function startTask(task) {
+  if (activeTask) stopTask();
+  activeTask = task;
+  startTime = Date.now();
+  elapsed = 0;
+  timerInterval = setInterval(() => {
+    elapsed = Date.now() - startTime;
+    pulseState = !pulseState;
+    updateActiveBar();
+    renderTimerView(); // refresh task btn elapsed
+  }, 1000);
+  updateActiveBar();
+  renderTimerView();
+}
+function stopTask() {
+  if (!activeTask) return;
+  clearInterval(timerInterval);
+  timerInterval = null;
+  const now = Date.now();
+  const duration = now - startTime;
+  const rec = {
+    id: now,
+    staffName,
+    taskId: activeTask.id,
+    label: activeTask.label,
+    icon: activeTask.icon,
+    categoryName: activeTask.categoryName,
+    categoryColor: activeTask.categoryColor,
+    duration,
+    startMs: startTime,
+    endMs: now,
+    startStr: toHHMM(new Date(startTime)),
+    endStr: toHHMM(new Date(now)),
+    date: todayStr(),
+  };
+  records.push(rec);
+  saveToStorage();
+  activeTask = null; startTime = null; elapsed = 0;
+  updateActiveBar();
+  updateHeader();
+  renderCurrentView();
+}
+function updateActiveBar() {
+  const bar = document.getElementById("active-task-bar");
+  const stopBtn = document.getElementById("stop-btn");
+  if (activeTask) {
+    bar.classList.remove("hidden");
+    document.getElementById("active-icon").textContent = activeTask.icon;
+    document.getElementById("active-name").textContent = activeTask.label;
+    document.getElementById("active-time").textContent = formatTime(elapsed);
+    document.getElementById("pulse-dot").style.boxShadow = pulseState ? "0 0 10px #4EDBA8" : "none";
+    document.getElementById("pulse-dot").style.background = pulseState ? "#4EDBA8" : "#2EC88A";
+    if (stopBtn) {
+      stopBtn.textContent = `⏹ ${activeTask.label} を停止して記録する`;
+    }
+  } else {
+    bar.classList.add("hidden");
+  }
+  // update tab sticky top
+  const tabEl = document.getElementById("tabs");
+  tabEl.style.top = activeTask ? "162px" : "110px";
+}
+document.getElementById("active-task-bar").addEventListener("click", stopTask);
+
+// ===== TABS =====
+document.getElementById("tabs").addEventListener("click", e => {
+  const btn = e.target.closest("[data-view]");
+  if (!btn) return;
+  currentView = btn.dataset.view;
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.view === currentView));
+  renderCurrentView();
+  if (currentView === "timeline") scrollTimelineToNow();
+});
+function renderCurrentView() {
+  ["timer","timeline","history"].forEach(v => {
+    document.getElementById("view-"+v).classList.toggle("hidden", v !== currentView);
+  });
+  if (currentView === "timer") renderTimerView();
+  if (currentView === "timeline") renderTimeline();
+  if (currentView === "history") renderHistory();
+}
+
+// ===== TASK BTN HELPER =====
+function renderTaskBtn(task, cat, visible) {
+  if (!visible) return "";
+  const isActive = activeTask && activeTask.id === task.id;
+  const border = isActive ? `2px solid ${cat.color}` : "1.5px solid #E4E0DA";
+  const bg = isActive ? cat.color : "#fff";
+  const shadow = isActive ? `0 3px 14px ${cat.color}55` : "0 1px 3px rgba(0,0,0,0.06)";
+  const scale = isActive ? "scale(0.96)" : "scale(1)";
+  return `<button class="task-btn${isActive?" active":""}" draggable="true" style="background:${bg};border:${border};box-shadow:${shadow};transform:${scale}" data-task="${task.id}" data-cat="${cat.name}">
+    <div class="task-icon">${task.icon}</div>
+    <div class="task-label${isActive?" active":""}">${task.label}</div>
+    ${isActive ? `<div class="task-elapsed">${formatTime(elapsed)}</div>` : ""}
+  </button>`;
+}
+function getOrderedTasksFromList(tasks, key) {
+  const order = taskOrder[key];
+  const taskMap = Object.fromEntries(tasks.map(t => [t.id, t]));
+  if (!order) return tasks;
+  const seen = new Set();
+  const ordered = [];
+  order.forEach(id => { if (taskMap[id] && !seen.has(id)) { ordered.push(taskMap[id]); seen.add(id); } });
+  tasks.forEach(t => { if (!seen.has(t.id)) { ordered.push(t); seen.add(t.id); } });
+  return ordered;
+}
+
+// ===== TIMER VIEW =====
+function renderTimerView() {
+  const el = document.getElementById("view-timer");
+  let html = "";
+  CATEGORIES.forEach(cat => {
+    const isOpen = openCats.has(cat.name);
+    const groups = cat.groups || [];
+    // all tasks in groups
+    const groupedTaskIds = new Set(groups.flatMap(g => g.tasks.map(t => t.id)));
+    // ungrouped tasks (direct cat.tasks not in any group)
+    const ungroupedTasks = (cat.tasks || []).filter(t => !groupedTaskIds.has(t.id));
+    const totalCount = groups.reduce((s,g)=>s+g.tasks.length,0) + ungroupedTasks.length;
+
+    html += `<div style="margin-bottom:11px">
+      <button class="cat-header${isOpen?" open":""}" style="background:${cat.color}" data-cat="${cat.name}">
+        <span class="cat-header-name">${cat.name}</span>
+        <span class="cat-header-count">${isOpen?"▲":"▼"} ${totalCount}項目</span>
+      </button>`;
+
+    if (isOpen) {
+      html += `<div class="drag-hint">☰ 長押しでドラッグ → 中項目へ移動も可</div>`;
+
+      // 中項目グループを表示
+      groups.forEach(grp => {
+        const grpKey = cat.name + "::grp::" + grp.name;
+        const isGrpOpen = openCats.has(grpKey);
+        html += `<button class="subcat-header" style="background:${cat.color}BB" data-grp="${grpKey}">
+          <span class="subcat-header-name">▸ ${grp.name}</span>
+          <span class="subcat-header-count">${isGrpOpen?"▲":"▼"} ${grp.tasks.length}項目</span>
+        </button>`;
+        // Always render the drop zone (even when closed), but only show tasks when open
+        const orderedTasks = isGrpOpen ? getOrderedTasksFromList(grp.tasks, grpKey) : [];
+        html += `<div class="task-grid drag-target" data-cat="${cat.name}" data-grp="${grp.name}" style="margin-bottom:8px;${!isGrpOpen && grp.tasks.length===0?'min-height:28px':!isGrpOpen?'min-height:28px':''}">`;
+        if (isGrpOpen) {
+          orderedTasks.forEach(task => { html += renderTaskBtn(task, cat, true); });
+        } else {
+          // Collapsed drop hint
+          html += `<div class="subcat-drop-hint" style="font-size:10px;color:#CCC;text-align:center;padding:6px 0;width:100%">ここへドロップで追加</div>`;
+        }
+        html += `</div>`;
+      });
+
+      // 未分類小項目
+      if (ungroupedTasks.length > 0 || groups.length > 0) {
+        if (groups.length > 0) html += `<div class="subcat-ungrouped-label">未分類</div>`;
+        const orderedUngrouped = getOrderedTasksFromList(ungroupedTasks, cat.name);
+        html += `<div class="task-grid drag-target" data-cat="${cat.name}" data-grp="__ungrouped__" style="min-height:${ungroupedTasks.length===0?'28px':'auto'}">`;
+        orderedUngrouped.forEach(task => { html += renderTaskBtn(task, cat, true); });
+        if (ungroupedTasks.length === 0) html += `<div class="subcat-drop-hint" style="font-size:10px;color:#CCC;text-align:center;padding:6px 0;width:100%">ここへドロップで未分類に</div>`;
+        html += `</div>`;
+      } else if (ungroupedTasks.length > 0) {
+        const orderedUngrouped = getOrderedTasksFromList(ungroupedTasks, cat.name);
+        html += `<div class="task-grid drag-target" data-cat="${cat.name}" data-grp="__ungrouped__">`;
+        orderedUngrouped.forEach(task => { html += renderTaskBtn(task, cat, true); });
+        html += `</div>`;
+      }
+    }
+    html += `</div>`;
+  });
+  if (activeTask) {
+    html += `<button class="stop-btn" id="stop-btn">⏹ ${activeTask.label} を停止して記録する</button>`;
+  }
+  el.innerHTML = html;
+
+  el.querySelectorAll(".cat-header").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const name = btn.dataset.cat;
+      if (openCats.has(name)) openCats.delete(name);
+      else openCats.add(name);
+      renderTimerView();
+    });
+  });
+
+  // 中項目ヘッダーの開閉
+  el.querySelectorAll(".subcat-header").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.grp;
+      if (openCats.has(key)) openCats.delete(key);
+      else openCats.add(key);
+      renderTimerView();
+    });
+  });
+
+  // Task click (mouse only — touch is handled in setupTouchDrag)
+  el.querySelectorAll(".task-btn").forEach(btn => {
+    btn.addEventListener("click", e => {
+      if (e.sourceCapabilities && !e.sourceCapabilities.firesTouchEvents === false) return;
+      // Skip if this came from a touch (touchend fires click too)
+      if (btn._touchHandled) { btn._touchHandled = false; return; }
+      const catName = btn.dataset.cat;
+      const taskId = btn.dataset.task;
+      const cat = CATEGORIES.find(c=>c.name===catName);
+      const task = cat.tasks.find(t=>t.id===taskId);
+      const taskInfo = {...task, categoryColor:cat.color, categoryName:cat.name};
+      if (activeTask && activeTask.id === taskId) stopTask();
+      else startTask(taskInfo);
+    });
+  });
+
+  // Drag-and-drop for task reordering (including cross-category and cross-group)
+  let dragSrcId = null, dragSrcCat = null, dragSrcGrp = null;
+  el.querySelectorAll(".task-btn").forEach(btn => {
+    btn.addEventListener("dragstart", e => {
+      dragSrcId = btn.dataset.task;
+      dragSrcCat = btn.dataset.cat;
+      dragSrcGrp = btn.closest(".task-grid")?.dataset.grp || null;
+      btn.classList.add("dragging");
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", dragSrcId + "|" + dragSrcCat);
+    });
+    btn.addEventListener("dragend", () => {
+      btn.classList.remove("dragging");
+      el.querySelectorAll(".task-grid").forEach(g => g.classList.remove("drag-target-over"));
+    });
+    btn.addEventListener("dragover", e => { e.preventDefault(); btn.classList.add("drag-over"); });
+    btn.addEventListener("dragleave", () => btn.classList.remove("drag-over"));
+    btn.addEventListener("drop", e => {
+      e.preventDefault();
+      btn.classList.remove("drag-over");
+      const targetId = btn.dataset.task;
+      const targetCat = btn.dataset.cat;
+      const targetGrp = btn.closest(".task-grid")?.dataset.grp || null;
+      if (dragSrcId === targetId) return;
+      // Always use moveTaskToGroup — it handles same-group reorder and cross-group/cat moves
+      moveTaskToGroup(dragSrcId, dragSrcCat, targetCat, targetGrp, targetId);
+    });
+  });
+
+  // Allow dropping onto empty task-grid area (cross-category/group into empty/end)
+  el.querySelectorAll(".task-grid").forEach(grid => {
+    grid.addEventListener("dragover", e => {
+      e.preventDefault();
+      grid.classList.add("drag-target-over");
+    });
+    grid.addEventListener("dragleave", e => {
+      if (!grid.contains(e.relatedTarget)) grid.classList.remove("drag-target-over");
+    });
+    grid.addEventListener("drop", e => {
+      e.preventDefault();
+      grid.classList.remove("drag-target-over");
+      const targetCat = grid.dataset.cat;
+      const targetGrp = grid.dataset.grp || null;
+      if (!dragSrcId) return;
+      moveTaskToGroup(dragSrcId, dragSrcCat, targetCat, targetGrp, null);
+    });
+  });
+
+  // Mouse drag: auto-open cat-header / subcat-header on hover during drag
+  let mouseAutoOpenTimer = null, mouseLastHovered = null;
+  function clearMouseAutoOpen() {
+    clearTimeout(mouseAutoOpenTimer); mouseAutoOpenTimer = null; mouseLastHovered = null;
+    el.querySelectorAll(".cat-header, .subcat-header").forEach(h => h.style.outline = "");
+  }
+  el.querySelectorAll(".cat-header").forEach(btn => {
+    btn.addEventListener("dragover", e => {
+      e.preventDefault();
+      const key = btn.dataset.cat;
+      if (key === mouseLastHovered) return;
+      clearMouseAutoOpen(); mouseLastHovered = key;
+      if (!openCats.has(key)) {
+        btn.style.outline = "2px dashed rgba(255,255,255,0.75)";
+        mouseAutoOpenTimer = setTimeout(() => { openCats.add(key); renderTimerView(); }, 650);
+      }
+    });
+    btn.addEventListener("dragleave", clearMouseAutoOpen);
+    btn.addEventListener("dragend",   clearMouseAutoOpen);
+  });
+  el.querySelectorAll(".subcat-header").forEach(btn => {
+    btn.addEventListener("dragover", e => {
+      e.preventDefault();
+      const key = btn.dataset.grp;
+      if (key === mouseLastHovered) return;
+      clearMouseAutoOpen(); mouseLastHovered = key;
+      if (!openCats.has(key)) {
+        btn.style.outline = "2px dashed rgba(255,255,255,0.75)";
+        mouseAutoOpenTimer = setTimeout(() => { openCats.add(key); renderTimerView(); }, 650);
+      }
+    });
+    btn.addEventListener("dragleave", clearMouseAutoOpen);
+    btn.addEventListener("dragend",   clearMouseAutoOpen);
+  });
+
+  // Touch drag support
+  setupTouchDrag(el);
+
+  const stopBtn = el.querySelector(".stop-btn");
+  if (stopBtn) stopBtn.addEventListener("click", stopTask);
+}
+
+// ===== UNDO HISTORY =====
+let undoStack = []; // stores snapshots of { CATEGORIES, taskOrder }
+function syncUndoBtn() {
+  const btn = document.getElementById("undo-btn");
+  if (btn) btn.style.display = undoStack.length ? "" : "none";
+}
+function pushUndo() {
+  undoStack.push({
+    cats: JSON.parse(JSON.stringify(CATEGORIES)),
+    order: JSON.parse(JSON.stringify(taskOrder)),
+  });
+  if (undoStack.length > 20) undoStack.shift();
+  syncUndoBtn();
+}
+function undo() {
+  if (!undoStack.length) return;
+  const snap = undoStack.pop();
+  CATEGORIES = snap.cats;
+  taskOrder = snap.order;
+  rebuildCategoryColors();
+  saveToStorage();
+  syncUndoBtn();
+  renderTimerView();
+}
+
+// ===== CROSS-CATEGORY MOVE (or same-cat reorder) =====
+// Move a task between groups (subcategories) within or across categories
+function moveTaskToGroup(srcId, srcCatName, targetCatName, targetGrpName, targetId) {
+  // Locate source cat and source group
+  let srcCat = CATEGORIES.find(c => c.tasks.some(t => t.id === srcId) || (c.groups||[]).some(g=>g.tasks.some(t=>t.id===srcId)));
+  if (!srcCat) srcCat = CATEGORIES.find(c => c.name === srcCatName);
+  const targetCat = CATEGORIES.find(c => c.name === targetCatName);
+  if (!srcCat || !targetCat) return;
+
+  // Determine source group (null = ungrouped)
+  let srcGrp = null;
+  for (const g of (srcCat.groups||[])) {
+    if (g.tasks.some(t => t.id === srcId)) { srcGrp = g; break; }
+  }
+
+  // Determine target group object (null = ungrouped)
+  const targetGrp = (targetGrpName && targetGrpName !== "__ungrouped__")
+    ? (targetCat.groups||[]).find(g => g.name === targetGrpName) || null
+    : null;
+
+  // Keys used for taskOrder
+  const srcKey  = srcGrp  ? srcCat.name  + "::grp::" + srcGrp.name  : srcCat.name;
+  const tgtKey  = targetGrp ? targetCat.name + "::grp::" + targetGrp.name : targetCat.name;
+  const isSame  = srcKey === tgtKey;
+
+  pushUndo();
+
+  if (isSame) {
+    // ── Same group: pure reorder ──────────────────────────────────────
+    const list = srcGrp ? srcGrp.tasks : srcCat.tasks.filter(t => !(srcCat.groups||[]).some(g=>g.tasks.some(gt=>gt.id===t.id)));
+    const ordered = (taskOrder[srcKey] || list.map(t=>t.id)).filter(id => list.some(t=>t.id===id));
+    // Make sure every task in list is represented
+    list.forEach(t => { if (!ordered.includes(t.id)) ordered.push(t.id); });
+    const fromIdx = ordered.indexOf(srcId);
+    const toIdx   = targetId ? ordered.indexOf(targetId) : ordered.length - 1;
+    if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) { undoStack.pop(); return; }
+    ordered.splice(fromIdx, 1);
+    ordered.splice(toIdx, 0, srcId);
+    taskOrder[srcKey] = ordered;
+    // Mirror reorder into the actual tasks array so data stays consistent
+    const taskArray = srcGrp ? srcGrp.tasks : srcCat.tasks;
+    taskArray.sort((a, b) => {
+      const ai = ordered.indexOf(a.id), bi = ordered.indexOf(b.id);
+      return (ai === -1 ? 9999 : ai) - (bi === -1 ? 9999 : bi);
+    });
+  } else {
+    // ── Cross-group (or cross-cat) move ──────────────────────────────
+    // Remove from source
+    const srcArray = srcGrp ? srcGrp.tasks : srcCat.tasks;
+    const srcIdx = srcArray.findIndex(t => t.id === srcId);
+    if (srcIdx === -1) { undoStack.pop(); return; }
+    const [task] = srcArray.splice(srcIdx, 1);
+
+    // Add to target
+    const tgtArray = targetGrp ? targetGrp.tasks : targetCat.tasks;
+    // If cross-cat ungrouped, ensure task is in targetCat.tasks
+    if (!targetGrp && srcCat !== targetCat) {
+      // just pushed into tgtArray (= targetCat.tasks) below
+    }
+    if (targetId) {
+      const toIdx = tgtArray.findIndex(t => t.id === targetId);
+      if (toIdx !== -1) tgtArray.splice(toIdx, 0, task);
+      else tgtArray.push(task);
+    } else {
+      tgtArray.push(task);
+    }
+
+    // Update taskOrder src: remove srcId
+    taskOrder[srcKey] = (taskOrder[srcKey] || srcArray.map(t=>t.id)).filter(id => id !== srcId);
+
+    // Update taskOrder tgt: insert srcId at correct position
+    const tgtOrder = (taskOrder[tgtKey] || tgtArray.map(t=>t.id)).filter(id => id !== srcId);
+    if (targetId) {
+      const i = tgtOrder.indexOf(targetId);
+      if (i !== -1) tgtOrder.splice(i, 0, srcId);
+      else tgtOrder.push(srcId);
+    } else {
+      tgtOrder.push(srcId);
+    }
+    taskOrder[tgtKey] = tgtOrder;
+  }
+
+  rebuildCategoryColors();
+  saveToStorage();
+  renderTimerView();
+}
+
+function moveCrossCategory(srcId, srcCatName, targetCatName, targetId) {
+  // Find the actual current cat for this task (may differ from srcCatName after prior moves)
+  let srcCat = CATEGORIES.find(c => c.tasks.some(t => t.id === srcId));
+  if (!srcCat) srcCat = CATEGORIES.find(c => c.name === srcCatName);
+  const targetCat = CATEGORIES.find(c => c.name === targetCatName);
+  if (!srcCat || !targetCat) return;
+
+  const isSameCat = srcCat.name === targetCatName;
+
+  pushUndo();
+
+  if (isSameCat) {
+    // Simple reorder within same category
+    const ordered = getOrderedTasks(srcCat).map(t => t.id);
+    const fromIdx = ordered.indexOf(srcId);
+    const toIdx = targetId ? ordered.indexOf(targetId) : ordered.length - 1;
+    if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) { undoStack.pop(); return; }
+    ordered.splice(fromIdx, 1);
+    ordered.splice(toIdx, 0, srcId);
+    taskOrder[srcCat.name] = ordered;
+  } else {
+    // Cross-category move: remove task from srcCat, add to targetCat
+    const taskIdx = srcCat.tasks.findIndex(t => t.id === srcId);
+    if (taskIdx === -1) { undoStack.pop(); return; }
+    const [task] = srcCat.tasks.splice(taskIdx, 1);
+    targetCat.tasks.push(task);
+
+    // Update taskOrder: remove from src order
+    const srcOrder = (taskOrder[srcCat.name] || srcCat.tasks.map(t => t.id)).filter(id => id !== srcId);
+    taskOrder[srcCat.name] = srcOrder;
+
+    // Add to target order at correct position
+    const tgtOrder = taskOrder[targetCat.name] || targetCat.tasks.map(t => t.id);
+    // Remove srcId if accidentally already there (safety)
+    const cleanTgt = tgtOrder.filter(id => id !== srcId);
+    if (targetId) {
+      const toIdx = cleanTgt.indexOf(targetId);
+      if (toIdx !== -1) cleanTgt.splice(toIdx, 0, srcId);
+      else cleanTgt.push(srcId);
+    } else {
+      cleanTgt.push(srcId);
+    }
+    taskOrder[targetCat.name] = cleanTgt;
+  }
+
+  rebuildCategoryColors();
+  saveToStorage();
+  renderTimerView();
+}
+
+function showInputModal(title, defaultVal, onConfirm) {
+  const overlay = document.createElement("div");
+  overlay.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:500;padding:24px";
+  overlay.innerHTML = `
+    <div style="background:#fff;border-radius:18px;padding:26px 22px;width:100%;max-width:320px">
+      <div style="font-size:15px;font-weight:700;color:#2B3F5C;margin-bottom:14px">${title}</div>
+      <input id="input-modal-field" type="text" value="${defaultVal.replace(/"/g,'&quot;')}"
+        style="width:100%;padding:12px 14px;border:2px solid #D0CCC8;border-radius:12px;font-size:15px;font-family:inherit;outline:none;box-sizing:border-box" />
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button id="input-modal-cancel" style="flex:1;padding:12px;border:1.5px solid #E4E0DA;border-radius:12px;background:#F8F7F5;font-size:14px;font-weight:700;color:#888;cursor:pointer">キャンセル</button>
+        <button id="input-modal-ok" style="flex:1;padding:12px;border:none;border-radius:12px;background:#2B3F5C;font-size:14px;font-weight:700;color:#fff;cursor:pointer">保存</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  const inp = overlay.querySelector("#input-modal-field");
+  inp.focus(); inp.select();
+  const close = () => document.body.removeChild(overlay);
+  overlay.querySelector("#input-modal-cancel").addEventListener("click", close);
+  overlay.querySelector("#input-modal-ok").addEventListener("click", () => { close(); onConfirm(inp.value.trim()); });
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") { close(); onConfirm(inp.value.trim()); } if (e.key === "Escape") close(); });
+}
+
+// ===== EDIT PANEL =====
+const PRESET_COLORS = ["#4A7FB5","#7EB87A","#B8A87A","#C87A9B","#E07B5A","#7A9EC8","#9B7AB8","#5ABAA8","#C8A84A","#888888"];
+let epSelectedColor = "#4A7FB5";
+let epSelectedCatForTask = null;
+let currentEpTab = "cat";
+
+function openEditPanel() {
+  document.getElementById("edit-panel-overlay").classList.remove("hidden");
+  renderEpColorPicker();
+  renderEpCatList();
+  renderEpCatPills();
+  renderEpGroupPills();
+  renderEpTaskList();
+}
+function closeEditPanel() {
+  document.getElementById("edit-panel-overlay").classList.add("hidden");
+}
+document.getElementById("edit-panel-overlay").addEventListener("click", function(e) {
+  if (e.target === this) closeEditPanel();
+});
+
+function switchEpTab(tab) {
+  currentEpTab = tab;
+  document.getElementById("ep-cat-section").classList.toggle("hidden", tab !== "cat");
+  document.getElementById("ep-sub-section").classList.toggle("hidden", tab !== "sub");
+  document.getElementById("ep-task-section").classList.toggle("hidden", tab !== "task");
+  ["cat","sub","task"].forEach(t => {
+    const id = t === "cat" ? "ep-tab-cat" : t === "sub" ? "ep-tab-sub" : "ep-tab-task";
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.style.background = tab === t ? "#2B3F5C" : "#F0EDE8";
+    btn.style.color = tab === t ? "#fff" : "#888";
+  });
+  if (tab === "task") { renderEpCatPills(); renderEpTaskList(); }
+  if (tab === "sub") { renderEpSubCatPills(); renderEpSubList(); }
+}
+
+function renderEpColorPicker() {
+  const el = document.getElementById("ep-color-picker");
+  el.innerHTML = PRESET_COLORS.map(c =>
+    `<div class="color-swatch${c === epSelectedColor ? " selected" : ""}" style="background:${c}" onclick="selectEpColor('${c}')"></div>`
+  ).join("");
+}
+function selectEpColor(color) {
+  epSelectedColor = color;
+  renderEpColorPicker();
+}
+
+function renderEpCatList() {
+  const el = document.getElementById("ep-cat-list");
+  el.innerHTML = CATEGORIES.map((cat, idx) => `
+    <div class="edit-cat-item">
+      <div class="edit-cat-dot" style="background:${cat.color}"></div>
+      <span class="edit-cat-name">${cat.name}</span>
+      <span style="font-size:10px;color:#AAA">${cat.tasks.length}項目</span>
+      <button class="edit-icon-btn" style="background:#F0EDE8;color:#555" data-cat-idx="${idx}" data-action="edit-cat" title="編集">✏️</button>
+      <button class="edit-icon-btn" style="background:#FEE;color:#E05555" data-cat-idx="${idx}" data-action="del-cat" title="削除">🗑</button>
+    </div>`).join("");
+  el.querySelectorAll("[data-action]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const idx = parseInt(btn.dataset.catIdx);
+      if (btn.dataset.action === "edit-cat") editCategory(idx);
+      else if (btn.dataset.action === "del-cat") deleteCategory(idx);
+    });
+  });
+}
+
+function addCategory() {
+  const nameEl = document.getElementById("ep-new-cat-name");
+  const name = nameEl.value.trim();
+  if (!name) { nameEl.focus(); return; }
+  if (CATEGORIES.find(c => c.name === name)) { alert("同じ名前の大項目が既に存在します"); return; }
+  CATEGORIES.push({ name, color: epSelectedColor, tasks: [] });
+  rebuildCategoryColors();
+  saveToStorage();
+  nameEl.value = "";
+  renderEpCatList();
+  renderEpCatPills();
+  renderTimerView();
+}
+
+function editCategory(idx) {
+  const cat = CATEGORIES[idx];
+  showInputModal("大項目名を編集", cat.name, trimmed => {
+    if (!trimmed || trimmed === cat.name) return;
+    if (CATEGORIES.find((c,i) => i !== idx && c.name === trimmed)) { showDeleteConfirm("同じ名前が既に存在します", ()=>{}); return; }
+    if (taskOrder[cat.name]) { taskOrder[trimmed] = taskOrder[cat.name]; delete taskOrder[cat.name]; }
+    cat.name = trimmed;
+    rebuildCategoryColors();
+    saveToStorage();
+    renderEpCatList();
+    renderEpCatPills();
+    renderTimerView();
+  });
+}
+
+function deleteCategory(idx) {
+  const cat = CATEGORIES[idx];
+  const msg = cat.tasks.length > 0
+    ? `「${cat.name}」を削除しますか？\n（小項目 ${cat.tasks.length} 件もすべて削除されます）`
+    : `「${cat.name}」を削除しますか？`;
+  showDeleteConfirm(msg, () => {
+    CATEGORIES.splice(idx, 1);
+    delete taskOrder[cat.name];
+    if (openCats.has(cat.name)) openCats.delete(cat.name);
+    rebuildCategoryColors();
+    saveToStorage();
+    renderEpCatList();
+    renderEpCatPills();
+    renderEpTaskList();
+    renderTimerView();
+  });
+}
+
+// ===== SUBCATEGORY MANAGEMENT =====
+let epSelectedCatForSub = null;
+
+function renderEpSubCatPills() {
+  const el = document.getElementById("ep-sub-cat-pills");
+  if (!epSelectedCatForSub) epSelectedCatForSub = CATEGORIES[0]?.name || null;
+  el.innerHTML = CATEGORIES.map(cat =>
+    `<div class="edit-cat-pill${epSelectedCatForSub === cat.name ? " selected" : ""}"
+      style="${epSelectedCatForSub === cat.name ? `background:${cat.color};border-color:${cat.color};` : ""}"
+      data-subcat-sel="${cat.name}">${cat.name}</div>`
+  ).join("");
+  el.querySelectorAll("[data-subcat-sel]").forEach(pill => {
+    pill.addEventListener("click", () => {
+      epSelectedCatForSub = pill.dataset.subcatSel;
+      renderEpSubCatPills();
+      renderEpSubList();
+    });
+  });
+}
+
+function renderEpSubList() {
+  const el = document.getElementById("ep-sub-list");
+  const cat = CATEGORIES.find(c => c.name === epSelectedCatForSub);
+  if (!cat) { el.innerHTML = `<div style="text-align:center;color:#CCC;padding:16px;font-size:12px">大項目を選択してください</div>`; return; }
+  const groups = cat.groups || [];
+  if (groups.length === 0) {
+    el.innerHTML = `<div style="text-align:center;color:#CCC;padding:16px;font-size:12px">中項目がありません</div>`;
+    return;
+  }
+  el.innerHTML = `<div style="font-size:10px;color:#CCC;margin-bottom:6px;letter-spacing:0.5px">☰ ドラッグで順序を変更</div>` +
+    groups.map((grp, gi) => `
+    <div class="edit-cat-item" draggable="true" data-sub-drag-idx="${gi}" style="cursor:grab">
+      <span style="color:#CCC;font-size:14px;margin-right:2px;flex-shrink:0">⠿</span>
+      <div class="edit-cat-dot" style="background:${cat.color}BB"></div>
+      <span class="edit-cat-name">${grp.name}</span>
+      <span style="font-size:10px;color:#AAA">${grp.tasks.length}小項目</span>
+      <button class="edit-icon-btn" style="background:#F0EDE8;color:#555" data-sub-gi="${gi}" data-sub-action="edit" title="編集">✏️</button>
+      <button class="edit-icon-btn" style="background:#FEE;color:#E05555" data-sub-gi="${gi}" data-sub-action="delete" title="削除">🗑</button>
+    </div>`).join("");
+
+  // Drag to reorder subcategories
+  let subDragFrom = null;
+  el.querySelectorAll("[data-sub-drag-idx]").forEach(item => {
+    item.addEventListener("dragstart", e => {
+      subDragFrom = parseInt(item.dataset.subDragIdx);
+      e.dataTransfer.effectAllowed = "move";
+      item.style.opacity = "0.4";
+    });
+    item.addEventListener("dragend", () => { item.style.opacity = ""; el.querySelectorAll("[data-sub-drag-idx]").forEach(i=>i.style.outline=""); });
+    item.addEventListener("dragover", e => {
+      e.preventDefault();
+      el.querySelectorAll("[data-sub-drag-idx]").forEach(i=>i.style.outline="");
+      item.style.outline = `2px dashed ${cat.color}`;
+    });
+    item.addEventListener("dragleave", () => { item.style.outline = ""; });
+    item.addEventListener("drop", e => {
+      e.preventDefault();
+      item.style.outline = "";
+      const toIdx = parseInt(item.dataset.subDragIdx);
+      if (subDragFrom === null || subDragFrom === toIdx) return;
+      const [moved] = cat.groups.splice(subDragFrom, 1);
+      cat.groups.splice(toIdx, 0, moved);
+      saveToStorage();
+      renderEpSubList();
+      renderTimerView();
+    });
+  });
+
+  el.querySelectorAll("[data-sub-action]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const gi = parseInt(btn.dataset.subGi);
+      if (btn.dataset.subAction === "edit") editSubcategory(cat.name, gi);
+      else if (btn.dataset.subAction === "delete") deleteSubcategory(cat.name, gi);
+    });
+  });
+}
+
+function addSubcategory() {
+  const nameEl = document.getElementById("ep-new-sub-name");
+  const name = nameEl.value.trim();
+  if (!name) { nameEl.focus(); return; }
+  const cat = CATEGORIES.find(c => c.name === epSelectedCatForSub);
+  if (!cat) { return; }
+  if (!cat.groups) cat.groups = [];
+  if (cat.groups.find(g => g.name === name)) { showDeleteConfirm("同じ名前の中項目が既に存在します", ()=>{}); return; }
+  cat.groups.push({ name, tasks: [] });
+  saveToStorage();
+  nameEl.value = "";
+  renderEpSubList();
+  renderTimerView();
+}
+
+function editSubcategory(catName, gi) {
+  const cat = CATEGORIES.find(c => c.name === catName);
+  if (!cat) return;
+  const grp = cat.groups[gi];
+  showInputModal("中項目名を編集", grp.name, trimmed => {
+    if (!trimmed || trimmed === grp.name) return;
+    // Update taskOrder key
+    const oldKey = catName + "::grp::" + grp.name;
+    const newKey = catName + "::grp::" + trimmed;
+    if (taskOrder[oldKey]) { taskOrder[newKey] = taskOrder[oldKey]; delete taskOrder[oldKey]; }
+    grp.name = trimmed;
+    saveToStorage();
+    renderEpSubList();
+    renderTimerView();
+  });
+}
+
+function deleteSubcategory(catName, gi) {
+  const cat = CATEGORIES.find(c => c.name === catName);
+  if (!cat) return;
+  const grp = cat.groups[gi];
+  const msg = grp.tasks.length > 0
+    ? `「${grp.name}」を削除しますか？\n（小項目 ${grp.tasks.length} 件は未分類に移動されます）`
+    : `「${grp.name}」を削除しますか？`;
+  showDeleteConfirm(msg, () => {
+    // Move tasks to ungrouped (cat.tasks)
+    grp.tasks.forEach(t => { if (!cat.tasks.find(ct => ct.id === t.id)) cat.tasks.push(t); });
+    const oldKey = catName + "::grp::" + grp.name;
+    delete taskOrder[oldKey];
+    cat.groups.splice(gi, 1);
+    saveToStorage();
+    renderEpSubList();
+    renderEpTaskList();
+    renderTimerView();
+  });
+}
+
+function renderEpCatPills() {
+  const el = document.getElementById("ep-cat-pills");
+  if (!epSelectedCatForTask) epSelectedCatForTask = CATEGORIES[0]?.name || null;
+  el.innerHTML = CATEGORIES.map(cat =>
+    `<div class="edit-cat-pill${epSelectedCatForTask === cat.name ? " selected" : ""}"
+      style="${epSelectedCatForTask === cat.name ? `background:${cat.color};border-color:${cat.color};` : ""}"
+      onclick="selectEpCat('${cat.name}')">${cat.name}</div>`
+  ).join("");
+}
+let epSelectedGroupForTask = null;
+
+function selectEpCat(name) {
+  epSelectedCatForTask = name;
+  epSelectedGroupForTask = null;
+  renderEpCatPills();
+  renderEpGroupPills();
+  renderEpTaskList();
+}
+
+function renderEpGroupPills() {
+  const el = document.getElementById("ep-group-pills");
+  if (!el) return;
+  const cat = CATEGORIES.find(c => c.name === epSelectedCatForTask);
+  const groups = cat?.groups || [];
+  if (groups.length === 0) {
+    el.innerHTML = `<div style="font-size:11px;color:#CCC;padding:4px 0">この大項目には中項目がありません</div>`;
+    return;
+  }
+  const pills = [{name:"未分類"}].concat(groups);
+  el.innerHTML = pills.map(grp =>
+    `<div class="edit-cat-pill${(epSelectedGroupForTask||"未分類") === grp.name ? " selected" : ""}"
+      style="${(epSelectedGroupForTask||"未分類") === grp.name ? `background:${cat?.color||"#888"};border-color:${cat?.color||"#888"};color:#fff` : ""}"
+      data-grp-sel="${grp.name}">${grp.name}</div>`
+  ).join("");
+  el.querySelectorAll("[data-grp-sel]").forEach(pill => {
+    pill.addEventListener("click", () => {
+      epSelectedGroupForTask = pill.dataset.grpSel === "未分類" ? null : pill.dataset.grpSel;
+      renderEpGroupPills();
+    });
+  });
+}
+
+function renderEpTaskList() {
+  const el = document.getElementById("ep-task-list");
+  const items = [];
+  CATEGORIES.forEach((cat, cidx) => {
+    if (!epSelectedCatForTask || epSelectedCatForTask === cat.name) {
+      // 中項目内の小項目
+      (cat.groups || []).forEach((grp, gi) => {
+        grp.tasks.forEach((task, tidx) => {
+          items.push({ cat, cidx, task, tidx, grp, gi, inGroup: true });
+        });
+      });
+      // 未分類小項目
+      const groupedIds = new Set((cat.groups||[]).flatMap(g=>g.tasks.map(t=>t.id)));
+      cat.tasks.filter(t => !groupedIds.has(t.id)).forEach((task, tidx) => {
+        items.push({ cat, cidx, task, tidx, grp: null, gi: -1, inGroup: false });
+      });
+    }
+  });
+  if (items.length === 0) {
+    el.innerHTML = `<div style="text-align:center;color:#CCC;padding:20px;font-size:12px">小項目がありません</div>`;
+    return;
+  }
+  el.innerHTML = items.map((item, i) => {
+    const grpLabel = item.grp ? `<span style="font-size:9px;background:${item.cat.color}22;color:${item.cat.color};border-radius:6px;padding:1px 6px;margin-right:4px">${item.grp.name}</span>` : "";
+    return `<div class="edit-task-item">
+      <span class="edit-task-icon">${item.task.icon}</span>
+      <span class="edit-task-name">${grpLabel}${item.task.label}</span>
+      <span class="edit-task-cat" style="color:${item.cat.color}">${item.cat.name}</span>
+      <button class="edit-icon-btn" style="background:#F0EDE8;color:#555" data-item-idx="${i}" data-action="edit-task" title="編集">✏️</button>
+      <button class="edit-icon-btn" style="background:#FEE;color:#E05555" data-item-idx="${i}" data-action="del-task" title="削除">🗑</button>
+    </div>`;
+  }).join("");
+  el.querySelectorAll("[data-action]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const i = parseInt(btn.dataset.itemIdx);
+      const { cat, tidx, task, grp, gi } = items[i];
+      if (btn.dataset.action === "edit-task") editTask(cat.name, tidx, grp ? grp.name : null);
+      else if (btn.dataset.action === "del-task") deleteTask(cat.name, tidx, grp ? grp.name : null);
+    });
+  });
+}
+
+function addTask() {
+  const iconEl = document.getElementById("ep-new-task-icon");
+  const nameEl = document.getElementById("ep-new-task-name");
+  const icon = iconEl.value.trim() || "📌";
+  const name = nameEl.value.trim();
+  if (!name) { nameEl.focus(); return; }
+  if (!epSelectedCatForTask) { return; }
+  const cat = CATEGORIES.find(c => c.name === epSelectedCatForTask);
+  if (!cat) return;
+  const id = "custom_" + Date.now();
+  const task = { id, label: name, icon };
+  // 中項目が選択されていればそちらに追加、なければ未分類
+  const grp = (cat.groups || []).find(g => g.name === epSelectedGroupForTask);
+  if (grp) grp.tasks.push(task);
+  else cat.tasks.push(task);
+  saveToStorage();
+  iconEl.value = "";
+  nameEl.value = "";
+  renderEpTaskList();
+  renderEpCatList();
+  renderTimerView();
+}
+
+const ICON_PRESETS = [
+  "🚽","🔄","↔️","🚶","🚻","🛁","🧼","🪥","👕","🏠","🆘","🍱","🔔","💪","🩺",
+  "💊","🤝","🔁","📋","📞","📝","📅","👁","📚","🍽","🪣","🛏","🧹","😷","📌",
+  "👀","☕","⚙️","🏥","🦽","🩹","🧴","🧻","🪑","🛒","📱","🔑","🚪","🪟","🌡",
+  "💉","🩸","🧪","🫀","🧠","🦷","👂","👃","👁️","🖐","🦵","🦶","💬","📣","🔊",
+  "⏰","📅","🗓","✅","❌","⚠️","ℹ️","🔴","🟡","🟢","🔵","⭐","🏆","🎯","🎁",
+];
+
+function editTask(catName, tidx, groupName) {
+  const cat = CATEGORIES.find(c => c.name === catName);
+  if (!cat) return;
+  const grp = groupName ? (cat.groups||[]).find(g => g.name === groupName) : null;
+  const taskList = grp ? grp.tasks : cat.tasks.filter(t => !((cat.groups||[]).some(g=>g.tasks.find(gt=>gt.id===t.id))));
+  const task = grp ? grp.tasks[tidx] : cat.tasks.filter(t => !((cat.groups||[]).some(g=>g.tasks.find(gt=>gt.id===t.id))))[tidx];
+  let selectedIcon = task.icon;
+
+  const overlay = document.createElement("div");
+  overlay.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:500;padding:24px;overflow-y:auto";
+
+  const renderIcons = () => {
+    return ICON_PRESETS.map(ic => `
+      <div data-icon="${ic}" style="width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer;border:2.5px solid ${ic===selectedIcon?'#2B3F5C':'transparent'};background:${ic===selectedIcon?'#EEF2F8':'#F8F7F5'};transition:all 0.1s">${ic}</div>
+    `).join("");
+  };
+
+  const build = () => {
+    overlay.innerHTML = `
+      <div style="background:#fff;border-radius:18px;padding:22px 18px;width:100%;max-width:360px;max-height:90vh;overflow-y:auto">
+        <div style="font-size:15px;font-weight:700;color:#2B3F5C;margin-bottom:14px">小項目を編集</div>
+
+        <div style="font-size:11px;color:#888;margin-bottom:6px">アイコン</div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+          <div id="et-icon-preview" style="width:48px;height:48px;border-radius:12px;background:#F0EDE8;display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0">${selectedIcon}</div>
+          <input id="et-icon-custom" type="text" value="${selectedIcon}" maxlength="2"
+            style="width:64px;padding:10px;border:2px solid #D0CCC8;border-radius:10px;font-size:22px;text-align:center;font-family:inherit;outline:none"
+            placeholder="🔧" />
+          <span style="font-size:11px;color:#AAA">直接入力も可</span>
+        </div>
+        <div style="font-size:11px;color:#888;margin-bottom:6px">よく使うアイコン</div>
+        <div id="et-icon-grid" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:14px;max-height:160px;overflow-y:auto">${renderIcons()}</div>
+
+        <div style="font-size:11px;color:#888;margin-bottom:6px">業務名</div>
+        <input id="et-label" type="text" value="${task.label}"
+          style="width:100%;padding:12px 14px;border:2px solid #D0CCC8;border-radius:12px;font-size:15px;font-family:inherit;outline:none;box-sizing:border-box;margin-bottom:14px" />
+
+        <div style="display:flex;gap:8px">
+          <button id="et-cancel" style="flex:1;padding:12px;border:1.5px solid #E4E0DA;border-radius:12px;background:#F8F7F5;font-size:14px;font-weight:700;color:#888;cursor:pointer">キャンセル</button>
+          <button id="et-ok" style="flex:1;padding:12px;border:none;border-radius:12px;background:#2B3F5C;font-size:14px;font-weight:700;color:#fff;cursor:pointer">保存</button>
+        </div>
+      </div>`;
+
+    // Icon grid click (event delegation — no re-attach needed)
+    overlay.querySelector("#et-icon-grid").addEventListener("click", e => {
+      const cell = e.target.closest("[data-icon]");
+      if (!cell) return;
+      selectedIcon = cell.dataset.icon;
+      overlay.querySelector("#et-icon-preview").textContent = selectedIcon;
+      overlay.querySelector("#et-icon-custom").value = selectedIcon;
+      overlay.querySelector("#et-icon-grid").innerHTML = renderIcons();
+    });
+
+    // Custom input sync
+    overlay.querySelector("#et-icon-custom").addEventListener("input", e => {
+      const v = e.target.value.trim();
+      if (v) { selectedIcon = v; overlay.querySelector("#et-icon-preview").textContent = v; }
+    });
+
+    const close = () => document.body.removeChild(overlay);
+    overlay.querySelector("#et-cancel").addEventListener("click", close);
+    overlay.querySelector("#et-ok").addEventListener("click", () => {
+      const newLabel = overlay.querySelector("#et-label").value.trim();
+      const newIcon = overlay.querySelector("#et-icon-custom").value.trim() || selectedIcon;
+      close();
+      if (!newLabel) return;
+      // find actual task reference
+      const realTask = groupName
+        ? (cat.groups||[]).find(g=>g.name===groupName)?.tasks[tidx]
+        : cat.tasks.filter(t=>!((cat.groups||[]).some(g=>g.tasks.find(gt=>gt.id===t.id))))[tidx];
+      if (realTask) { realTask.label = newLabel; realTask.icon = newIcon; }
+      saveToStorage();
+      renderEpTaskList();
+      renderTimerView();
+    });
+    overlay.querySelector("#et-label").addEventListener("keydown", e => {
+      if (e.key === "Enter") overlay.querySelector("#et-ok").click();
+      if (e.key === "Escape") close();
+    });
+  };
+
+  build();
+  document.body.appendChild(overlay);
+}
+
+function deleteTask(catName, tidx, groupName) {
+  const cat = CATEGORIES.find(c => c.name === catName);
+  if (!cat) return;
+  const grp = groupName ? (cat.groups||[]).find(g => g.name === groupName) : null;
+  const taskList = grp ? grp.tasks : cat.tasks.filter(t => !((cat.groups||[]).some(g=>g.tasks.find(gt=>gt.id===t.id))));
+  const task = taskList[tidx];
+  if (!task) return;
+  showDeleteConfirm(`「${task.label}」を削除しますか？`, () => {
+    Object.keys(taskOrder).forEach(cn => {
+      taskOrder[cn] = (taskOrder[cn] || []).filter(id => id !== task.id);
+    });
+    if (grp) {
+      grp.tasks.splice(tidx, 1);
+    } else {
+      // find actual index in cat.tasks
+      const realIdx = cat.tasks.findIndex(t => t.id === task.id);
+      if (realIdx !== -1) cat.tasks.splice(realIdx, 1);
+    }
+    saveToStorage();
+    renderEpTaskList();
+    renderEpCatList();
+    renderTimerView();
+  });
+}
+
+// ===== TOUCH DRAG SUPPORT =====
+function setupTouchDrag(container) {
+  let clone = null, dragSrcId = null, dragSrcCat = null, dragBtn = null;
+  let offsetX = 0, offsetY = 0, moved = false;
+  let autoOpenTimer = null, lastHoveredCat = null;
+
+  function cancelAutoOpen() {
+    clearTimeout(autoOpenTimer);
+    autoOpenTimer = null;
+    lastHoveredCat = null;
+    container.querySelectorAll(".cat-header, .subcat-header").forEach(h => h.style.outline = "");
+  }
+
+  function startDrag(btn, touch) {
+    dragBtn = btn;
+    dragSrcId = btn.dataset.task;
+    dragSrcCat = btn.dataset.cat;
+    const rect = btn.getBoundingClientRect();
+    offsetX = touch.clientX - rect.left;
+    offsetY = touch.clientY - rect.top;
+    clone = btn.cloneNode(true);
+    clone.style.cssText = `position:fixed;z-index:999;opacity:0.88;pointer-events:none;width:${rect.width}px;left:${rect.left}px;top:${rect.top}px;transition:none;box-shadow:0 8px 28px rgba(0,0,0,0.28);transform:scale(1.06);`;
+    document.body.appendChild(clone);
+    btn.style.opacity = "0.3";
+    navigator.vibrate && navigator.vibrate(20);
+  }
+
+  function endDrag(touch) {
+    if (!clone) return;
+    document.body.removeChild(clone); clone = null;
+    if (dragBtn) dragBtn.style.opacity = "";
+    container.querySelectorAll(".task-btn").forEach(b => b.classList.remove("drag-over"));
+    cancelAutoOpen();
+    const srcGrp = dragBtn ? (dragBtn.closest(".task-grid")?.dataset.grp || null) : null;
+    const els = document.elementsFromPoint(touch.clientX, touch.clientY);
+    const target = els.find(el => el.classList.contains("task-btn") && el !== dragBtn);
+    if (target && target.dataset.task !== dragSrcId) {
+      const targetGrp = target.closest(".task-grid")?.dataset.grp || null;
+      moveTaskToGroup(dragSrcId, dragSrcCat, target.dataset.cat, targetGrp, target.dataset.task);
+    } else {
+      const grid = els.find(el => el.classList.contains("task-grid"));
+      if (grid && grid.dataset.cat) {
+        const targetGrp = grid.dataset.grp || null;
+        moveTaskToGroup(dragSrcId, dragSrcCat, grid.dataset.cat, targetGrp, null);
+      }
+    }
+    dragBtn = null; dragSrcId = null; dragSrcCat = null;
+  }
+
+  function fireTap(btn) {
+    const catName = btn.dataset.cat;
+    const taskId = btn.dataset.task;
+    const cat = CATEGORIES.find(c => c.name === catName);
+    if (!cat) return;
+    const task = cat.tasks.find(t => t.id === taskId);
+    if (!task) return;
+    btn._touchHandled = true;
+    const taskInfo = {...task, categoryColor: cat.color, categoryName: cat.name};
+    if (activeTask && activeTask.id === taskId) stopTask();
+    else startTask(taskInfo);
+  }
+
+  // touchstart per btn (to know which btn was pressed)
+  container.querySelectorAll(".task-btn").forEach(btn => {
+    btn.addEventListener("touchstart", e => {
+      moved = false;
+      startDrag(btn, e.touches[0]);
+    }, { passive: true });
+  });
+
+  // move/end/cancel on container so gaps are covered too
+  container.addEventListener("touchmove", e => {
+    if (!clone) return;
+    moved = true;
+    e.preventDefault();
+    const touch = e.touches[0];
+    clone.style.left = (touch.clientX - offsetX) + "px";
+    clone.style.top  = (touch.clientY - offsetY) + "px";
+
+    container.querySelectorAll(".task-btn").forEach(b => b.classList.remove("drag-over"));
+    const els = document.elementsFromPoint(touch.clientX, touch.clientY);
+    const target = els.find(el => el.classList.contains("task-btn") && el !== dragBtn);
+    if (target) target.classList.add("drag-over");
+
+    // Auto-open: 中項目ヘッダー → 大項目ヘッダー の優先順位でチェック
+    const subcatHeader = els.find(el => el.classList.contains("subcat-header"));
+    const catHeader    = els.find(el => el.classList.contains("cat-header"));
+    const hoverKey = subcatHeader ? subcatHeader.dataset.grp
+                   : catHeader    ? catHeader.dataset.cat
+                   : null;
+
+    if (hoverKey && hoverKey !== lastHoveredCat) {
+      cancelAutoOpen();
+      lastHoveredCat = hoverKey;
+      if (!openCats.has(hoverKey)) {
+        const headerEl = subcatHeader || catHeader;
+        headerEl.style.outline = "2px dashed rgba(255,255,255,0.75)";
+        autoOpenTimer = setTimeout(() => {
+          openCats.add(hoverKey);
+          renderTimerView();
+        }, 650);
+      }
+    } else if (!hoverKey) {
+      cancelAutoOpen();
+    }
+  }, { passive: false });
+
+  container.addEventListener("touchend", e => {
+    if (!clone) return;
+    if (!moved) {
+      document.body.removeChild(clone); clone = null;
+      if (dragBtn) dragBtn.style.opacity = "";
+      cancelAutoOpen();
+      const btn = dragBtn;
+      dragBtn = null; dragSrcId = null; dragSrcCat = null;
+      if (btn) fireTap(btn);
+      return;
+    }
+    endDrag(e.changedTouches[0]);
+  });
+
+  container.addEventListener("touchcancel", () => {
+    if (clone) { document.body.removeChild(clone); clone = null; }
+    if (dragBtn) dragBtn.style.opacity = "";
+    cancelAutoOpen();
+    dragBtn = null; dragSrcId = null; dragSrcCat = null;
+  });
+}
+
+// ===== EXPORT HTML =====
+function exportHTML() {
+  // 現在のページのHTMLを取得し、DEFAULT_CATEGORIESを現在のCATEGORIESで書き換えて出力
+  const src = document.documentElement.outerHTML;
+  const newDefault = `const DEFAULT_CATEGORIES = ${JSON.stringify(CATEGORIES, null, 2)};`;
+  const replaced = src.replace(/const DEFAULT_CATEGORIES = \[[\s\S]*?\];/, newDefault);
+  const blob = new Blob([replaced], { type: "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "index.html";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function buildTimelineColumns() {
+  const sorted = [...records].sort((a,b)=>a.startMs-b.startMs);
+  const cols = [];
+  sorted.forEach(rec => {
+    let placed = false;
+    for (let i=0;i<cols.length;i++) {
+      const last = cols[i][cols[i].length-1];
+      // Add 1 minute buffer to prevent visual overlap
+      if (last.endMs + 60000 <= rec.startMs) { cols[i].push(rec); placed=true; break; }
+    }
+    if (!placed) cols.push([rec]);
+  });
+  return cols;
+}
+function scrollTimelineToNow() {
+  setTimeout(() => {
+    const el = document.getElementById("timeline-scroll");
+    if (el) {
+      const now = new Date();
+      el.scrollTop = Math.max(0, (now.getHours()*60+now.getMinutes())*PX_PER_MIN - 120);
+    }
+  }, 50);
+}
+function renderTimeline() {
+  const el = document.getElementById("view-timeline");
+  const totalHeight = 24*60*PX_PER_MIN;
+  const cols = buildTimelineColumns();
+  const now = new Date();
+  const nowTop = (now.getHours()*60+now.getMinutes())*PX_PER_MIN;
+
+  let blocksHtml = "";
+  cols.forEach((col, ci) => {
+    col.forEach(rec => {
+      const startMin = new Date(rec.startMs).getHours()*60+new Date(rec.startMs).getMinutes();
+      const endMin = new Date(rec.endMs).getHours()*60+new Date(rec.endMs).getMinutes();
+      const durMin = Math.max(endMin-startMin,1);
+      const colW = 100/cols.length;
+      const h = Math.max(durMin*PX_PER_MIN-2,20);
+      const showTime = durMin >= 3;
+      blocksHtml += `<div class="task-block" title="${rec.staffName}: ${rec.label} (${rec.startStr}〜${rec.endStr})"
+        style="top:${startMin*PX_PER_MIN+1}px;height:${h}px;left:${ci*colW+0.5}%;width:${colW-1}%;background:${rec.categoryColor}DD;border:1.5px solid ${rec.categoryColor}">
+        <div class="task-block-name">${rec.icon} ${rec.label}</div>
+        ${showTime?`<div class="task-block-time">${rec.startStr}〜${rec.endStr}</div>`:""}
+      </div>`;
+    });
+  });
+
+  let gridHtml = "";
+  for (let h=0;h<24;h++) {
+    gridHtml += `<div class="grid-line" style="top:${h*60*PX_PER_MIN}px;border-top:${h%6===0?"1.5px solid #C8C4BE":"1px solid #EDE9E4"}"></div>`;
+    // 30-min sub-line
+    gridHtml += `<div class="grid-line" style="top:${(h*60+30)*PX_PER_MIN}px;border-top:1px dashed #F0EDE8"></div>`;
+  }
+
+  let hourLabels = "";
+  for (let h=0;h<24;h++) {
+    hourLabels += `<div class="hour-label" style="top:${h*60*PX_PER_MIN-7}px">${String(h).padStart(2,"0")}:00</div>`;
+    hourLabels += `<div class="hour-label" style="top:${(h*60+30)*PX_PER_MIN-7}px;font-size:9px;color:#CCC">:30</div>`;
+  }
+
+  let legendHtml = Object.entries(CATEGORY_COLORS).map(([name,color])=>
+    `<div class="legend-item"><div class="legend-dot" style="background:${color}"></div><span class="legend-label">${name}</span></div>`
+  ).join("");
+
+  el.innerHTML = `
+    <div class="timeline-header">
+      <div style="font-size:12px;color:#888">24時間タイムライン</div>
+      <div style="font-size:11px;color:#AAA">${todayStr()} — ${staffName}</div>
+    </div>
+    ${records.length===0
+      ? `<div class="empty-msg">まだ記録がありません<br>タイマーで業務を記録してください</div>`
+      : `<div class="timeline-scroll" id="timeline-scroll" style="height:calc(100vh - 230px)">
+          <div class="timeline-inner" style="min-height:${totalHeight}px">
+            <div class="hour-labels" style="height:${totalHeight}px">${hourLabels}</div>
+            <div class="timeline-grid" style="height:${totalHeight}px">
+              ${gridHtml}
+              <div class="current-time-line" style="top:${nowTop}px">
+                <div class="current-time-dot"></div>
+              </div>
+              ${blocksHtml}
+            </div>
+          </div>
+        </div>`
+    }
+    <div class="legend">${legendHtml}</div>
+  `;
+  scrollTimelineToNow();
+}
+
+// ===== HISTORY =====
+function renderHistory() {
+  const el = document.getElementById("view-history");
+  const catTotals = {};
+  records.forEach(r => { catTotals[r.categoryName]=(catTotals[r.categoryName]||0)+r.duration; });
+
+  let catHtml = Object.entries(catTotals).map(([name,ms])=>`
+    <div class="cat-total-card" style="border:1.5px solid ${CATEGORY_COLORS[name]||"#ddd"}">
+      <div class="cat-total-name" style="color:${CATEGORY_COLORS[name]||"#888"}">${name}</div>
+      <div class="cat-total-val">${formatDuration(ms)}</div>
+    </div>`).join("");
+
+  let recHtml = [...records].reverse().map(r=>`
+    <div class="record-card">
+      <div class="record-icon-wrap" style="background:${r.categoryColor}22">${r.icon}</div>
+      <div class="record-info">
+        <div class="record-name-row">
+          <span class="record-name">${r.label}</span>
+          <span class="record-staff-badge">👤 ${r.staffName}</span>
+        </div>
+        <div class="record-time">${r.startStr} → ${r.endStr}</div>
+      </div>
+      <div class="record-dur" style="color:${r.categoryColor}">${formatDuration(r.duration)}</div>
+    </div>`).join("");
+
+  el.innerHTML = `
+    <button class="excel-btn" id="excel-btn" ${records.length===0?"disabled":""}>
+      <span style="font-size:18px">📥</span> Excelでダウンロード (.xlsx)
+    </button>
+    ${Object.keys(catTotals).length>0?`
+      <div class="section-label">カテゴリ別 合計</div>
+      <div class="cat-totals">${catHtml}</div>`:""}
+    <div class="section-label">記録一覧（新しい順）</div>
+    ${records.length===0?`<div class="empty-msg">まだ記録がありません</div>`:recHtml}
+    ${records.length>0?`<button class="reset-btn" onclick="resetAllRecords()">🗑 記録をすべてリセット</button>`:""}
+  `;
+
+  document.getElementById("excel-btn").addEventListener("click", downloadExcel);
+}
+function resetAllRecords() {
+  if (!confirm("このスタッフの記録をすべて削除しますか？")) return;
+  records = [];
+  saveToStorage();
+  updateHeader();
+  renderHistory();
+}
+
+// ===== EXCEL =====
+function downloadExcel() {
+  const data = records.map(r=>({
+    "日付": r.date,
+    "スタッフ名": r.staffName,
+    "カテゴリ": r.categoryName,
+    "業務名": r.label,
+    "開始時刻": r.startStr,
+    "終了時刻": r.endStr,
+    "所要時間(秒)": Math.floor(r.duration/1000),
+    "所要時間(分)": (r.duration/60000).toFixed(1),
+  }));
+  const summaryMap = {};
+  records.forEach(r => {
+    const key = r.staffName+"___"+r.label;
+    summaryMap[key]=(summaryMap[key]||0)+r.duration;
+  });
+  const summary = Object.entries(summaryMap).map(([key,ms])=>{
+    const [staff,label]=key.split("___");
+    return {"スタッフ名":staff,"業務名":label,"合計時間(分)":(ms/60000).toFixed(1),"合計時間(時:分)":`${Math.floor(ms/3600000)}:${String(Math.floor((ms%3600000)/60000)).padStart(2,"0")}`};
+  });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), "記録一覧");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summary), "スタッフ別集計");
+  XLSX.writeFile(wb, `介護タイム記録_${new Date().toLocaleDateString("ja-JP").replace(/\//g,"-")}.xlsx`);
+}
+
+// ===== INIT =====
+loadFromStorage();
+updateHeader();
+if (!staffName) showModal("init");
+renderTimerView();
+</script>
+</body>
+</html>
